@@ -34,3 +34,7 @@ pnpm serve        # preview the production bundle
 ```
 
 Tests cover detection edge cases, every selectable parser, embedded formatting, format selection, asynchronous result ordering, clipboard errors, and URL restoration/navigation. Tests use a separate Vitest config so they do not regenerate application routes.
+
+## Deploying to Vercel
+
+Deploy the Vite build output (`dist`). The root `vercel.json` rewrites application routes to `index.html`, so direct visits and refreshes on `/format` and `/about` load the client router. Keep this configuration in the deployment root.

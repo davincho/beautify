@@ -1,116 +1,152 @@
-export type FormatType =
-  | "acorn"
-  | "angular"
-  | "babel-flow"
-  | "babel-ts"
-  | "babel"
-  | "css"
-  | "espree"
-  | "flow"
-  | "glimmer"
-  | "graphql"
-  | "html"
-  | "json-stringify"
-  | "json"
-  | "json5"
-  | "jsonc"
-  | "less"
-  | "lwc"
-  | "markdown"
-  | "mdx"
-  | "meriyah"
-  | "scss"
-  | "typescript"
-  | "vue"
-  | "yaml";
+export const formats = [
+  "text",
+  "javascript",
+  "jsx",
+  "typescript",
+  "tsx",
+  "babel",
+  "babel-flow",
+  "babel-ts",
+  "flow",
+  "acorn",
+  "espree",
+  "meriyah",
+  "json",
+  "jsonc",
+  "json5",
+  "json-stringify",
+  "html",
+  "vue",
+  "angular",
+  "lwc",
+  "css",
+  "scss",
+  "less",
+  "graphql",
+  "markdown",
+  "mdx",
+  "yaml",
+  "glimmer",
+] as const;
 
+export type FormatType = (typeof formats)[number];
+export type FormatSelection = "auto" | FormatType;
+
+/** Best-effort detection. Ambiguous snippets can always be overridden manually. */
 export function detectFormat(text: string): FormatType {
-  // Remove leading/trailing whitespace
-  const trimmed = text.trim();
+  const source = text.trim();
+  if (!source) return "text";
 
-  if (trimmed === "") {
-    return "babel"; // Default to babel for empty text
-  }
-
-  // Check for JSON formats
+  // Parse JSON before looking for syntax inside strings (URLs, tags, and so on).
   try {
-    const firstChar = trimmed[0];
-    const lastChar = trimmed[trimmed.length - 1];
-    if (
-      (firstChar === "{" && lastChar === "}") ||
-      (firstChar === "[" && lastChar === "]")
-    ) {
-      JSON.parse(trimmed);
-      // Check for JSON with comments
-      if (trimmed.includes("//") || trimmed.includes("/*")) {
-        return "jsonc";
-      }
-      return "json";
-    }
+    JSON.parse(source);
+    return "json";
   } catch {
-    /* empty */
+    /* Continue with languages that are not strict JSON. */
   }
 
-  // Check for YAML
+  // Keep quoted URLs and comment markers intact while removing real comments.
+  const uncommented = source
+    .replace(
+      /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
+      (token) => (token.startsWith("/") ? " " : token),
+    )
+    .trim();
+  const hasComments = uncommented !== source;
+  if (/(?:^|\n)\s*(?:\/\/|\/\*)\s*@flow\b/.test(source)) return "flow";
+  if (hasComments) {
+    try {
+      JSON.parse(uncommented);
+      return "jsonc";
+    } catch {
+      /* JSON5 may allow trailing commas and unquoted keys. */
+    }
+  }
   if (
-    /^(---|[\w-]+:\s|[\w-]+:\n\s+[\w-]+:)/i.test(trimmed) &&
-    !trimmed.includes("{") &&
-    !trimmed.includes("<")
+    /^[{[]/.test(uncommented) &&
+    (/^\{\s*(?:["'][^"']+["']|[\w$]+)\s*:/.test(uncommented) ||
+      /^\[\s*(?:["'\d{[]|true\b|false\b|null\b)/.test(uncommented))
   ) {
-    return "yaml";
+    return hasComments &&
+      !/(?:^|[{,])\s*(?:'[^']+'|[a-zA-Z_$][\w$]*)\s*:/.test(uncommented)
+      ? "jsonc"
+      : "json5";
   }
+  // Mask literal contents so text inside strings cannot look like type syntax.
+  const syntax = uncommented.replace(
+    /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`/g,
+    '""',
+  );
 
-  // Check for HTML/Vue
-  if (/<[a-z][\s\S]*>/i.test(trimmed)) {
-    if (/<template|<script|<style/.test(trimmed)) {
-      return "vue";
-    }
-    return "html";
-  }
-
-  // Check for CSS/SCSS/Less
-  if (/{[\s\S]*}/.test(trimmed) && /[\w-]+\s*:/.test(trimmed)) {
-    if (trimmed.includes("@import") || trimmed.includes("$")) {
-      return "scss";
-    }
-    if (trimmed.includes("@import") || trimmed.includes("@variable")) {
-      return "less";
-    }
-    return "css";
-  }
-
-  // Check for GraphQL
+  const graphqlSource = uncommented.replace(/^#[^\n]*(?:\n|$)/gm, "").trim();
   if (
-    /^(query|mutation|subscription|type|input|interface|enum|schema)\s/.test(
-      trimmed
+    /^(?:query|mutation|subscription|fragment|input|schema|scalar|directive|extend)\b/.test(
+      graphqlSource,
+    ) ||
+    /^type\s+\w+\s*(?:implements[^{}]+)?\{/.test(graphqlSource) ||
+    /^interface\s+\w+\s*\{[^}]*\b[A-Z]\w*!/.test(graphqlSource) ||
+    /^\{\s*\w+(?:\s*\([^)]*\))?\s*(?:\{|\})/.test(graphqlSource)
+  )
+    return "graphql";
+
+  // Executable code comes before markup so JSX and string literals are not HTML.
+  if (
+    /^(?:import\b|export\b|(?:async\s+)?function\b|(?:const|let|var|class|interface|enum|namespace|declare)\s|type\s+\w+\s*(?:<[^>]+>\s*)?=|@[A-Z]\w*\s*\()/.test(
+      syntax,
     )
   ) {
-    return "graphql";
-  }
-
-  // Check for Markdown/MDX
-  if (trimmed.startsWith("#") || /^[-*]\s/.test(trimmed)) {
-    if (trimmed.includes("export") || trimmed.includes("import")) {
+    if (/^(?:import|export)\b/m.test(source) && /(?:^|\n)#{1,6}\s/.test(source))
       return "mdx";
-    }
+    if (
+      /\b(?:interface|enum|namespace|declare)\s+\w+|\btype\s+\w+\s*(?:<[^>]+>\s*)?=|:\s*(?:string|number|boolean|unknown|never|any|void|[A-Z]\w*)\b|@[A-Z]\w*\s*\(/.test(
+        syntax,
+      )
+    )
+      return "typescript";
+    return "babel";
+  }
+  if (
+    /^(?:query|mutation|subscription|fragment|type|input|interface|enum|schema|scalar|directive|extend)\b/.test(
+      source,
+    ) ||
+    /^\{\s*\w+(?:\s*\([^)]*\))?\s*(?:\{|\})/.test(uncommented)
+  )
+    return "graphql";
+
+  if (
+    /<template(?:\s[^>]*)?>[\s\S]*<\/(?:template)>/i.test(source) &&
+    /<(?:script|style)\b|\bv-[\w-]+|\{\{/.test(source)
+  )
+    return "vue";
+  if (
+    /^(?:<!doctype\s+html|<!--[\s\S]*?-->|<\/?[a-z][\w:-]*(?:\s[^>]*|\s*\/?)>)/i.test(
+      source,
+    )
+  )
+    return "html";
+
+  if (/^\$[\w-]+\s*:|\$[\w-]+|@(?:mixin|include|use|forward)\b/.test(syntax))
+    return "scss";
+  if (/^@[\w-]+\s*:|@[\w-]+\s*:/.test(syntax)) return "less";
+  if (
+    /^(?:[.#][\w-]|[a-z][\w-]*(?=\s|[.#:[{])|\*|:|@(?:media|import|supports|font-face|keyframes|layer)\b)[\s\S]*\{/.test(
+      syntax,
+    ) ||
+    /^@import\s/.test(syntax)
+  )
+    return "css";
+
+  if (/^---\s*\n[\s\S]+?\n---(?:\s*\n|$)/.test(source)) return "markdown";
+  if (/^-\s+[\w.-]+:\s/.test(source)) return "yaml";
+  if (/^(?:#{1,6}\s|[-*+]\s|\d+\.\s|```|~~~|>\s|\[[^\]]+\]\(|!\[)/.test(source))
     return "markdown";
-  }
-
-  // Check for TypeScript
-  if (/interface\s+\w+|type\s+\w+\s*=|:\s*[A-Z]\w+|<[A-Z]\w+>/.test(trimmed)) {
-    return "typescript";
-  }
-
-  // Check for Flow
-  if (/@flow/.test(trimmed)) {
-    return "flow";
-  }
-
-  // Check for Angular
-  if (/@Component|@Injectable|@NgModule/.test(trimmed)) {
-    return "angular";
-  }
-
-  // Default to babel for JavaScript and unknown formats
-  return "babel";
+  if (
+    /^(?:---\s*\n)?\s*(?:[\w.-]+:\s|[\w.-]+:$|[\w.-]+:\n|[\w.-]+:\s*[|>]|-\s+[\w.-]+:)/m.test(
+      source,
+    )
+  )
+    return "yaml";
+  if (/=>|\breturn\b|\bconsole\.|;\s*$|^(?:[\w$]+\.)*[\w$]+\s*\(/.test(syntax))
+    return "babel";
+  return "text";
 }

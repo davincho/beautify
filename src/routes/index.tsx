@@ -15,7 +15,7 @@ function Home() {
   const navigate = useNavigate();
 
   return (
-    <div className="mx-auto w-1/2">
+    <div className="mx-auto w-full max-w-3xl">
       <header className="mb-8">
         <h1 className="text-4xl font-bold relative w-fit block">
           🦄

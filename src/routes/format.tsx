@@ -1,80 +1,48 @@
-import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { z } from "zod";
-
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { TextInput } from "../components/TextInput";
 import { CodeFormatter } from "../components/CodeFormatter";
-import { useState } from "react";
 import {
   decompressFromEncodedURIComponent,
   compressToEncodedURIComponent,
 } from "lz-string";
-import { type FormatType } from "../utils/detectFormat";
+import { formatSearchSchema } from "../utils/formatSearch";
 
 export const Route = createFileRoute("/format")({
   component: Format,
-  validateSearch: z.object({
-    format: z.enum([
-      "acorn",
-      "angular",
-      "babel-flow",
-      "babel-ts",
-      "babel",
-      "css",
-      "espree",
-      "flow",
-      "glimmer",
-      "graphql",
-      "html",
-      "json-stringify",
-      "json",
-      "json5",
-      "jsonc",
-      "less",
-      "lwc",
-      "markdown",
-      "mdx",
-      "meriyah",
-      "scss",
-      "typescript",
-      "vue",
-      "yaml",
-    ] as const satisfies readonly FormatType[]),
-  }).parse,
+  validateSearch: formatSearchSchema.parse,
 });
 
-export function Format() {
-  const router = useRouter();
-  const [inputText, setInputText] = useState(() => {
-    const hash = router.state.location.hash;
-    if (hash) {
-      try {
-        return decompressFromEncodedURIComponent(hash) || "";
-      } catch {
-        return "";
-      }
-    }
+function decodeInput(hash: string) {
+  try {
+    return decompressFromEncodedURIComponent(hash) ?? "";
+  } catch {
     return "";
-  });
+  }
+}
+
+function Format() {
+  const { format } = Route.useSearch();
+  const hash = useLocation({ select: (location) => location.hash });
+  const navigate = Route.useNavigate();
+  const inputText = decodeInput(hash);
 
   return (
-    <div className="flex h-full gap-3">
-      <div className="flex-1">
+    <div className="flex flex-col md:flex-row min-h-full gap-4">
+      <div className="flex-1 min-w-0">
         <TextInput
           value={inputText}
-          onChange={(newText, format) => {
-            setInputText(newText);
-            router.navigate({
-              to: "/format",
+          selection={format}
+          onChange={(newText, selection) => {
+            void navigate({
               hash: newText ? compressToEncodedURIComponent(newText) : "",
-              search: {
-                format,
-              },
+              search: { format: selection },
+              replace: true,
             });
           }}
         />
       </div>
-      <div className="flex-1">
-        <CodeFormatter inputText={inputText} />
+      <div className="flex-1 min-w-0">
+        <CodeFormatter inputText={inputText} format={format} />
       </div>
     </div>
   );

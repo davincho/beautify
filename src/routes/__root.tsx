@@ -14,6 +14,7 @@ export const Route = createRootRoute({
           <a
             href="https://github.com/davincho/beautify"
             target="_blank"
+            rel="noopener noreferrer"
             className="underline underline-offset-2"
           >
             GitHub

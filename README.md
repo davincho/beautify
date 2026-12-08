@@ -1,50 +1,36 @@
-# React + TypeScript + Vite
+# BeautifyMe
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A browser-based text and code formatter built with React, TypeScript, TanStack Router, and Prettier. Paste text, use automatic format detection or select a format, and copy the formatted output. Formatting runs locally in the browser.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Requires Node.js 22 and pnpm.
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
-
-- Configure the top-level `parserOptions` property like this:
-
-```js
-export default tseslint.config({
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-- Replace `tseslint.configs.recommended` to `tseslint.configs.recommendedTypeChecked` or `tseslint.configs.strictTypeChecked`
-- Optionally add `...tseslint.configs.stylisticTypeChecked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and update the config:
+Open http://localhost:3001.
 
-```js
-// eslint.config.js
-import react from 'eslint-plugin-react'
+## Behavior
 
-export default tseslint.config({
-  // Set the react version
-  settings: { react: { version: '18.3' } },
-  plugins: {
-    // Add the react plugin
-    react,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended rules
-    ...react.configs.recommended.rules,
-    ...react.configs['jsx-runtime'].rules,
-  },
-})
+- Auto-detects JavaScript/JSX, TypeScript, Flow, JSON/JSONC/JSON5, HTML, Vue components, CSS/SCSS/Less, GraphQL, YAML, and common Markdown/MDX syntax.
+- Offers manual parser selection for ambiguous snippets, including Angular templates, LWC, Glimmer, and alternate JavaScript parsers. Detection is heuristic; short snippets can be valid in multiple languages.
+- Preserves plain text and empty input. Invalid code stays visible with a parse error so it can be corrected or copied.
+- Loads Prettier parser plugins on demand, including plugins for embedded code in HTML and Markdown.
+- Keeps the selected mode in the URL query and compressed input in the fragment. Shared links restore both; editing replaces the current history entry. Missing or unsupported format parameters fall back to auto-detection.
+- URL fragments are not sent in HTTP requests, but compressed input is readable by anyone with the full link and can be retained in browser history. Compression is not encryption.
+
+## Checks
+
+```sh
+pnpm test          # regression tests, then exit
+pnpm test:watch    # interactive test runner
+pnpm typecheck
+pnpm lint
+pnpm build        # typecheck and production bundle
+pnpm serve        # preview the production bundle
 ```
+
+Tests cover detection edge cases, every selectable parser, embedded formatting, format selection, asynchronous result ordering, clipboard errors, and URL restoration/navigation. Tests use a separate Vitest config so they do not regenerate application routes.

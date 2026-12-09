@@ -113,4 +113,13 @@ describe("formatter plugin coverage", () => {
       '{ "name": "Ada" }\n',
     );
   });
+  it("keeps plain text with currency or mentions unchanged in auto mode", async () => {
+    expect((await formatText("Total: $5")).text).toBe("Total: $5\n");
+    expect((await formatText("Ping @bob: done")).text).toBe("Ping @bob: done");
+  });
+  it("does not add trailing commas to JSONC", async () => {
+    expect((await formatText('{\n// c\n"a":1,"b":[1,2]}', "jsonc")).text).toBe(
+      '{\n  // c\n  "a": 1,\n  "b": [1, 2]\n}\n',
+    );
+  });
 });

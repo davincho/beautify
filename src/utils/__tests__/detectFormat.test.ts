@@ -65,6 +65,9 @@ describe("auto detection", () => {
     ["---\ntitle: Hello\n---\n\n# Heading", "markdown"],
     ['console.log("hello")', "babel"],
     ["Hello, world!", "text"],
+    ["Ping @bob: done", "text"],
+    ["Total: $5", "yaml"],
+    ["Price is $5 today", "text"],
     ["", "text"],
     ["   ", "text"],
   ] as const)("detects %j as %s", (input, expected) => {

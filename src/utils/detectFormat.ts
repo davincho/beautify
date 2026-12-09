@@ -125,9 +125,16 @@ export function detectFormat(text: string): FormatType {
   )
     return "html";
 
-  if (/^\$[\w-]+\s*:|\$[\w-]+|@(?:mixin|include|use|forward)\b/.test(syntax))
+  // Variables alone (e.g. "Total: $5", "Ping @bob: done") are not enough:
+  // require a rule block or a line-leading variable declaration.
+  const hasStylesheetShape =
+    /\{[\s\S]*\}/.test(syntax) || /^\s*[$@][\w-]+\s*:[^\n;]*;/m.test(syntax);
+  if (
+    hasStylesheetShape &&
+    /\$[\w-]+|@(?:mixin|include|use|forward)\b/.test(syntax)
+  )
     return "scss";
-  if (/^@[\w-]+\s*:|@[\w-]+\s*:/.test(syntax)) return "less";
+  if (hasStylesheetShape && /@[\w-]+\s*:/.test(syntax)) return "less";
   if (
     /^(?:[.#][\w-]|[a-z][\w-]*(?=\s|[.#:[{])|\*|:|@(?:media|import|supports|font-face|keyframes|layer)\b)[\s\S]*\{/.test(
       syntax,

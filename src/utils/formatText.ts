@@ -95,6 +95,8 @@ export async function formatText(
     plugins: await loadPlugins(detectedFormat),
     semi: true,
     singleQuote: true,
+    // Many JSONC consumers reject trailing commas; Prettier adds them by default.
+    ...(parser === "jsonc" ? { trailingComma: "none" as const } : {}),
   });
   return { text: result, format: detectedFormat };
 }
